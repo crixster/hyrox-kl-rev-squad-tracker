@@ -200,10 +200,39 @@ main{padding:0 16px 100px;max-width:560px;margin:0 auto;}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .tag.pending{background:var(--surface2);color:var(--dim);}
 
-/* start-time field */
-.form-field input.is-invalid{border-color:var(--orange);outline-color:var(--orange);}
-.field-hint{font-size:11.5px;color:var(--dimmer);margin-top:6px;line-height:1.4;}
-.field-hint.err{color:var(--orange);font-weight:500;}
+/* start-time wheel picker (alarm style) */
+.field-hint{font-size:11.5px;color:var(--dimmer);margin-top:6px;line-height:1.4;text-align:center;}
+.time-wheel{
+  position:relative;display:flex;justify-content:center;align-items:stretch;height:220px;
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+}
+.time-wheel::before{            /* highlight band behind the selected row */
+  content:"";position:absolute;left:12px;right:12px;top:50%;height:44px;transform:translateY(-50%);
+  background:var(--surface2);border-radius:10px;pointer-events:none;
+}
+.time-wheel::after{             /* fade the rows above and below */
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(180deg,var(--surface) 0%,transparent 34%,transparent 66%,var(--surface) 100%);
+}
+.wheel{
+  position:relative;z-index:1;flex:0 0 96px;height:100%;padding:88px 0;     /* (220 - 44) / 2 */
+  overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;
+  scrollbar-width:none;outline:none;
+}
+.wheel::-webkit-scrollbar{display:none;}
+.wheel:focus-visible{outline:2px solid var(--blue);outline-offset:-3px;border-radius:12px;}
+.wheel-item{
+  height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;
+  font-family:'Barlow Condensed',system-ui,sans-serif;font-size:30px;font-weight:600;
+  color:var(--dimmer);cursor:pointer;user-select:none;-webkit-user-select:none;
+  transition:color .12s;
+}
+.wheel-item.sel{color:var(--text);font-weight:700;}
+.wheel-item.off{opacity:.3;}
+.wheel-sep{
+  position:relative;z-index:1;align-self:center;padding:0 2px 4px;
+  font-family:'Barlow Condensed',system-ui,sans-serif;font-size:32px;font-weight:700;
+}
 
 .toast{
   position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);
@@ -513,9 +542,14 @@ function openRegisterForm(){
         <select name="day" required>${DAYS.map(d=>`<option value="${d}">${d}</option>`).join('')}</select>
       </div>
       <div class="form-field">
-        <label for="timeInput">Start Time</label>
-        <input type="text" name="time" id="timeInput" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="08:20" aria-describedby="timeHint">
-        <div class="field-hint" id="timeHint">Type the digits, e.g. 0820 · every 10 min, 08:00 – 20:20</div>
+        <label id="timeLabel">Start Time</label>
+        <div class="time-wheel" role="group" aria-labelledby="timeLabel">
+          <div class="wheel" id="wheelH" role="listbox" aria-label="Hour" tabindex="0"></div>
+          <div class="wheel-sep">:</div>
+          <div class="wheel" id="wheelM" role="listbox" aria-label="Minute" tabindex="0"></div>
+        </div>
+        <input type="hidden" name="time" id="timeInput" value="08:00">
+        <div class="field-hint">Scroll to pick · every 10 min, 08:00 – 20:20</div>
       </div>
       <div class="form-field">
         <label>Category</label>
@@ -547,39 +581,60 @@ function openRegisterForm(){
   }
   catSel.addEventListener('change', syncFields); syncFields();
 
-  // start time: one field, type the digits (0820 -> 08:20). Waves run every 10 min, 08:00 - 20:20.
+  // start time: two scroll wheels, like picking an alarm. Waves run every 10 min, 08:00 - 20:20.
   const timeInput = document.getElementById('timeInput');
-  const timeHint = document.getElementById('timeHint');
-  function maskTime(raw){
-    let d = raw.replace(/\D/g,'');
-    if(d[0] >= '3') d = '0' + d;                 // 9 -> 09, 820 -> 0820 (no wave starts before 08)
-    d = d.slice(0,4);
-    return d.length > 2 ? d.slice(0,2) + ':' + d.slice(2) : d;
+  const ITEM_H = 44;
+  const HOURS = Array.from({length:13}, (_,i)=>String(i+8).padStart(2,'0'));   // 08 - 20
+  const MINS = ['00','10','20','30','40','50'];
+  const wheels = {h:document.getElementById('wheelH'), m:document.getElementById('wheelM')};
+  const fill = (w, vals)=>{ w.innerHTML = vals.map(v=>`<div class="wheel-item" role="option" data-v="${v}">${v}</div>`).join(''); };
+  fill(wheels.h, HOURS); fill(wheels.m, MINS);
+
+  const idxOf = w => Math.max(0, Math.min(w.children.length-1, Math.round(w.scrollTop/ITEM_H)));
+  const setWheel = (w, i, smooth)=> w.scrollTo({top:i*ITEM_H, behavior: smooth ? 'smooth' : 'auto'});
+  const paint = (w, i)=> [...w.children].forEach((c,j)=>{ c.classList.toggle('sel', j===i); c.setAttribute('aria-selected', j===i ? 'true' : 'false'); });
+
+  function sync(){
+    const hi = idxOf(wheels.h), mi = idxOf(wheels.m), h = HOURS[hi];
+    // grey out minutes that are not a real wave (after 20:20)
+    [...wheels.m.children].forEach(c=>c.classList.toggle('off', !WAVE_SET.has(h+':'+c.dataset.v)));
+    paint(wheels.h, hi); paint(wheels.m, mi);
+    timeInput.value = h + ':' + MINS[mi];
   }
-  function showTimeError(on){
-    timeHint.classList.toggle('err', on);
-    timeInput.classList.toggle('is-invalid', on);
-    timeInput.setAttribute('aria-invalid', on ? 'true' : 'false');
+  function clamp(smooth){               // if the minute is past the last wave, pull it back to the last valid one
+    const h = HOURS[idxOf(wheels.h)];
+    const ok = MINS.map((m,i)=>WAVE_SET.has(h+':'+m) ? i : -1).filter(i=>i>=0);
+    if(!ok.includes(idxOf(wheels.m))) setWheel(wheels.m, ok[ok.length-1], smooth);
   }
-  timeInput.addEventListener('input', ()=>{
-    timeInput.value = maskTime(timeInput.value);
-    const v = timeInput.value;
-    showTimeError(v.length === 5 && !WAVE_SET.has(v));   // only judge once all 4 digits are in
+
+  let settle;
+  [wheels.h, wheels.m].forEach(w=>{
+    w.addEventListener('scroll', ()=>{ sync(); clearTimeout(settle); settle = setTimeout(()=>clamp(true), 150); }, {passive:true});
+    w.addEventListener('click', e=>{                      // tap or click a row to jump to it
+      const it = e.target.closest('.wheel-item'); if(!it) return;
+      setWheel(w, [...w.children].indexOf(it), true);
+    });
+    w.addEventListener('keydown', e=>{                    // arrow keys for keyboard users
+      if(e.key!=='ArrowUp' && e.key!=='ArrowDown') return;
+      e.preventDefault();
+      const next = Math.max(0, Math.min(w.children.length-1, idxOf(w) + (e.key==='ArrowDown' ? 1 : -1)));
+      setWheel(w, next, true);
+    });
   });
+  sync();                                                 // starts on 08:00
 
   document.getElementById('regForm').addEventListener('submit', async ev=>{
     ev.preventDefault();
     const fd = new FormData(ev.target);
-    const time = (fd.get('time')||'').trim();
-    if(!WAVE_SET.has(time)){            // not a real wave time (empty, incomplete, or not on a 10-min mark)
-      showTimeError(true); timeInput.focus();
-      return;
+    let time = (fd.get('time')||'').trim();
+    if(!WAVE_SET.has(time)){            // wheel was caught mid-scroll on a time past 20:20
+      clamp(false); sync(); time = timeInput.value;
     }
     const cat = fd.get('category');
     const entry = {
       id: 'u'+Date.now(),
       name: fd.get('name').trim(),
-      day: fd.get('day'), time: fd.get('time'), category: cat,
+      day: fd.get('day'), time: time, category: cat,
       partner: cat.includes('Doubles') ? ((fd.get('partner')||'').trim() || null) : null,
       team: cat==='Relay' ? ((fd.get('team')||'').trim() || null) : null,
       teammates: cat==='Relay' ? (fd.get('teammates')||'').split(',').map(s=>s.trim()).filter(Boolean) : null,
