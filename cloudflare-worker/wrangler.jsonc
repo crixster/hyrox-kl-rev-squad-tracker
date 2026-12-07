@@ -2,7 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "hyrox-kl-squad-tracker-api",
   "main": "src/index.js",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-07",
   "kv_namespaces": [
     {
       "binding": "ATHLETES_KV",
