@@ -246,8 +246,9 @@ main{padding:0 16px 100px;max-width:560px;margin:0 auto;}
 // before the Worker is deployed).
 const CONFIG = { API_BASE: 'https://hyrox-kl-rev-squad-tracker.okanenonaikurisu.workers.dev' };
 
-// ---------- fake data ----------
-const FAKE_NOW = new Date('2026-12-10T08:15:00'); // pretend it's Thursday, mid-event
+// ---------- live clock ----------
+// Uses the real current time so wave statuses (Racing Now / Starts in Xm) are accurate.
+const FAKE_NOW = new Date();
 
 const DAYS = ['Thursday','Friday','Saturday','Sunday'];
 const DAY_DATE = {Thursday:'2026-12-10', Friday:'2026-12-11', Saturday:'2026-12-12', Sunday:'2026-12-13'};
@@ -744,6 +745,12 @@ renderMyAthletes();
 renderFilters();
 renderSchedule();
 loadRegisteredAthletes();
+
+// keep wave statuses (Racing Now / Starts in Xm) accurate as real time passes
+setInterval(()=>{
+  FAKE_NOW.setTime(Date.now());
+  renderChips(); renderLive(); renderMyAthletes(); renderSchedule();
+}, 60000);
 </script>
 </body>
 </html>
