@@ -320,11 +320,19 @@ function waveDateTime(day,time){
 function minutesUntil(day,time){
   return Math.round((waveDateTime(day,time)-FAKE_NOW)/60000);
 }
+// 3913 -> "2d 17h 13m", 80 -> "1h 20m", 45 -> "45m"
+function formatMins(total){
+  const t = Math.max(0, Math.round(total));
+  const d = Math.floor(t/1440), h = Math.floor((t%1440)/60), m = t%60;
+  if(d > 0) return `${d}d ${h}h ${m}m`;
+  if(h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+}
 function statusOf(day,time){
   const mins = minutesUntil(day,time);
   if(mins <= 0 && mins > -20) return {key:'live', label:'Racing Now'};
   if(mins <= -20) return {key:'done', label:'Finished'};
-  if(mins <= 60) return {key:'soon', label:`Starts in ${mins}m`};
+  if(mins <= 60) return {key:'soon', label:`Starts in ${formatMins(mins)}`};
   if(day===DAYS[DAYS.indexOf(currentDayFromNow())] ) return {key:'later', label:'Today'};
   return {key:'later', label: isTomorrow(day) ? 'Tomorrow' : day};
 }
@@ -366,7 +374,7 @@ function renderWaveRow(wave, cls, label){
   const mins = minutesUntil(wave.day,wave.time);
   const names = [...new Set(namesInWave(wave.day,wave.time))];
   const dot = cls==='now' ? '<span class="dot live"></span>' : (cls==='next' ? '<span class="dot" style="background:var(--blue)"></span>' : '');
-  const countdown = cls!=='now' ? `<span class="countdown">${mins>0?`Starts in ${mins} min`:'Starting'}</span>` : `<span class="countdown">In progress</span>`;
+  const countdown = cls!=='now' ? `<span class="countdown">${mins>0?`Starts in ${formatMins(mins)}`:'Starting'}</span>` : `<span class="countdown">In progress</span>`;
   return `<div class="live-row ${cls}">
     <div class="live-label ${cls}">${dot}${label}</div>
     <div class="wave-meta">
