@@ -260,50 +260,11 @@ function waveTimes(){
 }
 const WAVES = waveTimes();
 
-const NAMES = ["Chris Tan","Jason Lim","Sarah Wong","Angeline Tan","Kelvin Lee","Amanda Tan","Jason Wong","Priya Nair","Faizal Rahman","Michelle Ooi","Derek Soo","Nurul Huda","Vincent Chong","Aiman Yusof","Grace Teh","Hafiz Zainal","Natalie Goh","Benjamin Khor","Shalini Raj","Wei Jian","Clarissa Lim","Mohd Fadli","Ee Von","Ryan Pillai","Suzanne Chia","Arif Hakim","Jolene Ng","Daniel Lau","Farah Idris","Vikram Singh","Cheryl Foo","Timothy Ho","Aishah Rashid","Brandon Yap"];
 const CATS = ["Men Open","Women Open","Men Pro","Women Pro","Mixed Doubles","Men Doubles","Women Doubles","Relay"];
-const TEAMS = ["Team Stallion","Team Ironclad","Gym Squad Alpha","Team Velocity","Crew Titan"];
 
-function seeded(i){ return ((i*9301+49297)%233280)/233280; }
-
-let idc=0;
-const athletes=[];
-let ni=0;
-function nextName(){ return NAMES[ni++ % NAMES.length]; }
-
-DAYS.forEach((day,di)=>{
-  // pick ~10-12 wave slots per day with entries
-  for(let wi=0; wi<WAVES.length; wi++){
-    const r = seeded(di*97+wi);
-    if(r < 0.33) continue; // skip many waves to keep data realistic/sparse
-    const entriesHere = 1 + Math.floor(seeded(di*53+wi*7)*3);
-    for(let e=0;e<entriesHere;e++){
-      const catRoll = seeded(di*17+wi*31+e);
-      let cat = CATS[Math.floor(catRoll*CATS.length)];
-      idc++;
-      const entry = {
-        id:'a'+idc, name:nextName(), day, time:WAVES[wi], category:cat,
-        partner:null, team:null, teammates:null, followed:false
-      };
-      if(cat.includes('Doubles')){
-        entry.partner = nextName();
-      } else if(cat==='Relay'){
-        entry.team = TEAMS[idc % TEAMS.length];
-        entry.teammates = [nextName(), nextName(), nextName()];
-      }
-      athletes.push(entry);
-    }
-  }
-});
-
-// guarantee Chris Tan + a few followed athletes exist on Thursday at nice times
-const chris = athletes.find(a=>a.name==="Chris Tan");
-if(chris){ chris.day='Thursday'; chris.time='08:40'; chris.category='Men Open'; }
-const ang = athletes.find(a=>a.name==="Angeline Tan"); if(ang){ ang.day='Thursday'; ang.time='09:00'; ang.category='Women Open'; }
-const stallion = athletes.find(a=>a.team==="Team Stallion"); if(stallion){ stallion.day='Friday'; stallion.time='10:20'; }
-
-['Chris Tan','Angeline Tan'].forEach(n=>{ const a=athletes.find(x=>x.name===n); if(a) a.followed=true; });
-if(stallion) stallion.followed=true;
+// Live roster — starts empty. Real entries arrive via self-registration and
+// are loaded from the Cloudflare Worker by loadRegisteredAthletes() below.
+const athletes = [];
 
 // ---------- time helpers ----------
 function waveDateTime(day,time){
@@ -524,7 +485,7 @@ function openRegisterForm(){
     <form id="regForm">
       <div class="form-field">
         <label>Full Name</label>
-        <input type="text" name="name" required placeholder="e.g. Chris Tan">
+        <input type="text" name="name" required placeholder="e.g. Chris Khik">
       </div>
       <div class="form-row">
         <div class="form-field">
