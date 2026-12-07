@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Revelation Republic HYROX KL Squad Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0c; --bg2:#141417; --surface:#1b1c20; --surface2:#222327;
+  --line:#2b2c31; --text:#f2f2f4; --dim:#95959d; --dimmer:#5f5f68;
+  --blue:#2f6bff; --blue-dim:#1c2d55; --orange:#ff6b2c; --orange-dim:#4a2a18;
+  --green:#3ecf8e;
+  color-scheme: dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:inherit;}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%;}
+body{
+  height:100%;margin:0;background:var(--bg);color:var(--text);
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+h1,h2,h3,.display,.wave-time,.big-num{font-family:'Barlow Condensed',system-ui,sans-serif;}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg);}
+
+/* header */
+.topbar{
+  position:sticky;top:0;padding-top:env(safe-area-inset-top,0px);z-index:20;
+  background:linear-gradient(180deg,var(--bg) 70%,transparent);
+}
+.topbar-inner{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;}
+.brand{display:flex;flex-direction:column;line-height:1;}
+.brand .kicker{font-size:11px;letter-spacing:.08em;color:var(--orange);font-weight:600;}
+.brand h1{font-size:26px;font-weight:700;margin:1px 0 0;letter-spacing:.2px;}
+.count-pill{font-size:13px;color:var(--dim);margin-top:2px;}
+.icon-btn{
+  width:40px;height:40px;border-radius:10px;background:var(--surface);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;color:var(--text);flex:0 0 auto;
+}
+.icon-btn:active{background:var(--surface2);}
+
+main{padding:0 16px 100px;max-width:560px;margin:0 auto;}
+
+/* section labels */
+.section-head{display:flex;align-items:baseline;gap:8px;margin:22px 0 10px;}
+.section-head h2{font-size:19px;font-weight:600;margin:0;}
+.section-head .count{color:var(--dim);font-size:13px;}
+
+/* summary chips */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;}
+.chips::-webkit-scrollbar{display:none;}
+.chip{
+  flex:0 0 auto;background:var(--surface);border:1px solid var(--line);border-radius:999px;
+  padding:7px 13px;font-size:13px;color:var(--dim);white-space:nowrap;
+}
+.chip b{color:var(--text);font-weight:600;}
+
+/* live dashboard */
+.live-card{
+  background:var(--bg2);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:14px;
+}
+.live-row{padding:16px;border-bottom:1px solid var(--line);}
+.live-row:last-child{border-bottom:none;}
+.live-row.now{background:linear-gradient(135deg,var(--orange-dim),transparent 70%);}
+.live-row.next{background:linear-gradient(135deg,var(--blue-dim),transparent 70%);}
+.live-label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:.04em;margin-bottom:8px;}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--orange);}
+.dot.live{animation:pulse 1.4s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.live-label.now{color:var(--orange);}
+.live-label.next{color:var(--blue);}
+.live-label.after{color:var(--dim);}
+.wave-meta{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;}
+.wave-time{font-size:30px;font-weight:700;line-height:1;}
+.wave-day{font-size:13px;color:var(--dim);}
+.countdown{font-size:12px;color:var(--text);background:var(--surface2);padding:4px 9px;border-radius:7px;}
+.athlete-chips{display:flex;flex-wrap:wrap;gap:7px;}
+.athlete-chip{
+  background:var(--surface);padding:6px 11px;border-radius:9px;font-size:14px;font-weight:500;
+  border:1px solid var(--line);
+}
+
+/* my athletes rail */
+.rail{display:flex;gap:10px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;}
+.rail::-webkit-scrollbar{display:none;}
+.star-card{
+  flex:0 0 150px;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:12px;
+}
+.star-card .name{font-weight:600;font-size:15px;margin-bottom:3px;}
+.star-card .meta{font-size:12px;color:var(--dim);}
+.star-card .status{margin-top:8px;font-size:12px;font-weight:600;padding:4px 8px;border-radius:7px;display:inline-block;}
+.status.live{background:var(--orange-dim);color:var(--orange);}
+.status.soon{background:var(--blue-dim);color:var(--blue);}
+.status.later{background:var(--surface2);color:var(--dim);}
+
+/* filters */
+.filterbar{
+  position:sticky;top:0;z-index:15;background:var(--bg);padding:10px 0 10px;margin-top:4px;
+  border-bottom:1px solid var(--line);
+}
+.filter-scroll{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;}
+.filter-scroll::-webkit-scrollbar{display:none;}
+.filter-chip{
+  flex:0 0 auto;padding:7px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);
+  font-size:13px;color:var(--dim);
+}
+.filter-chip.active{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;}
+.search-wrap{margin-top:9px;position:relative;display:none;}
+.search-wrap.open{display:block;}
+.search-wrap input{
+  width:100%;background:var(--surface);border:1px solid var(--line);border-radius:11px;
+  padding:11px 14px;color:var(--text);font-size:15px;font-family:inherit;
+}
+.search-wrap input::placeholder{color:var(--dimmer);}
+
+/* schedule */
+.day-group{margin-top:26px;}
+.day-title{font-size:21px;font-weight:700;margin-bottom:10px;}
+.wave-group{margin-bottom:16px;}
+.wave-head{display:flex;align-items:center;gap:10px;margin-bottom:7px;}
+.wave-head .t{font-size:17px;font-weight:700;color:var(--blue);}
+.wave-head .line{flex:1;height:1px;background:var(--line);}
+.entry-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:8px;
+}
+.entry-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+.entry-name{font-size:16px;font-weight:600;}
+.entry-cat{font-size:12.5px;color:var(--dim);margin-top:2px;}
+.entry-partner{font-size:12.5px;color:var(--dimmer);margin-top:3px;}
+.tag{font-size:11px;font-weight:600;padding:4px 8px;border-radius:7px;white-space:nowrap;}
+.tag.live{background:var(--orange-dim);color:var(--orange);}
+.tag.soon{background:var(--blue-dim);color:var(--blue);}
+.tag.later{background:var(--surface2);color:var(--dim);}
+.tag.done{background:var(--surface2);color:var(--green);}
+.star-toggle{font-size:18px;background:none;border:none;color:var(--dimmer);padding:0 0 0 6px;}
+.star-toggle.on{color:var(--orange);}
+
+.empty{text-align:center;color:var(--dim);padding:40px 10px;font-size:14px;}
+
+/* detail sheet */
+.sheet-backdrop{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s;
+}
+.sheet-backdrop.open{opacity:1;pointer-events:auto;}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--bg2);border-top:1px solid var(--line);
+  border-radius:20px 20px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom,0px));
+  transform:translateY(100%);transition:transform .25s ease;max-height:82vh;overflow-y:auto;
+}
+.sheet.open{transform:translateY(0);}
+.sheet-handle{width:36px;height:4px;background:var(--line);border-radius:3px;margin:0 auto 14px;}
+.sheet h3{font-size:24px;font-weight:700;margin:0 0 2px;}
+.sheet .sub{color:var(--dim);font-size:13px;margin-bottom:16px;}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+.detail-item{background:var(--surface);border-radius:11px;padding:11px;}
+.detail-item .k{font-size:11px;color:var(--dim);margin-bottom:3px;}
+.detail-item .v{font-size:15px;font-weight:600;}
+.actions{display:flex;flex-direction:column;gap:8px;}
+.act-btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:11px;
+  font-size:15px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--text);
+}
+.act-btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;}
+.act-btn:active{opacity:.8;}
+.back-btn{background:none;border:none;color:var(--blue);font-size:14px;font-weight:600;padding:0 0 12px;display:flex;align-items:center;gap:4px;}
+.roster-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:11px;padding:12px 13px;margin-bottom:8px;}
+.roster-row .tag-you{font-size:11px;color:var(--blue);font-weight:600;}
+
+.topbar-actions{display:flex;gap:8px;}
+.form-field{margin-bottom:12px;}
+.form-field label{display:block;font-size:12px;color:var(--dim);margin-bottom:5px;font-weight:500;}
+.form-field input,.form-field select{
+  width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  padding:11px 12px;color:var(--text);font-size:15px;font-family:inherit;
+}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.tag.pending{background:var(--surface2);color:var(--dim);}
+
+.toast{
+  position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);
+  background:var(--surface2);border:1px solid var(--line);color:var(--text);padding:12px 18px;border-radius:11px;
+  font-size:14px;font-weight:500;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+  display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);
+}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+.toast .tick{color:var(--green);font-weight:700;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="kicker">REVELATION REPUBLIC</span>
+      <h1>HYROX KL Squad Tracker</h1>
+      <span class="count-pill" id="athleteCount">42 athletes</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="registerToggle" aria-label="Register">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
+      </button>
+      <button class="icon-btn" id="searchToggle" aria-label="Search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div class="chips" id="summaryChips"></div>
+
+  <div class="section-head"><h2>Racing This Weekend</h2></div>
+  <div class="live-card" id="liveCard"></div>
+
+  <div class="section-head"><h2>My Athletes</h2><span class="count" id="myCount"></span></div>
+  <div class="rail" id="myRail"></div>
+
+  <div class="filterbar">
+    <div class="filter-scroll" id="dayFilters"></div>
+    <div class="filter-scroll" id="catFilters" style="margin-top:7px;"></div>
+    <div class="search-wrap" id="searchWrap">
+      <input type="text" id="searchInput" placeholder="Search name, partner or team…">
+    </div>
+  </div>
+
+  <div id="schedule"></div>
+</main>
+
+<div class="sheet-backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-handle"></div>
+  <div id="sheetBody"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- backend config ----------
+// Paste your deployed Cloudflare Worker URL here once it's live, e.g.
+// 'https://hyrox-kl-api.yourname.workers.dev'. Leave blank to run in local demo mode
+// (registrations only persist in your own browser — useful for testing the flow
+// before the Worker is deployed).
+const CONFIG = { API_BASE: '' };
+
+// ---------- fake data ----------
+const FAKE_NOW = new Date('2026-12-10T08:15:00'); // pretend it's Thursday, mid-event
+
+const DAYS = ['Thursday','Friday','Saturday','Sunday'];
+const DAY_DATE = {Thursday:'2026-12-10', Friday:'2026-12-11', Saturday:'2026-12-12', Sunday:'2026-12-13'};
+
+function waveTimes(){
+  const t=[]; let h=8,m=0;
+  while(h<20 || (h===20 && m<=20)){ t.push(`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`); m+=20; if(m>=60){m=0;h++;} }
+  return t;
+}
+const WAVES = waveTimes();
+
+const NAMES = ["Chris Tan","Jason Lim","Sarah Wong","Angeline Tan","Kelvin Lee","Amanda Tan","Jason Wong","Priya Nair","Faizal Rahman","Michelle Ooi","Derek Soo","Nurul Huda","Vincent Chong","Aiman Yusof","Grace Teh","Hafiz Zainal","Natalie Goh","Benjamin Khor","Shalini Raj","Wei Jian","Clarissa Lim","Mohd Fadli","Ee Von","Ryan Pillai","Suzanne Chia","Arif Hakim","Jolene Ng","Daniel Lau","Farah Idris","Vikram Singh","Cheryl Foo","Timothy Ho","Aishah Rashid","Brandon Yap"];
+const CATS = ["Men Open","Women Open","Men Pro","Women Pro","Mixed Doubles","Men Doubles","Women Doubles","Relay"];
+const TEAMS = ["Team Stallion","Team Ironclad","Gym Squad Alpha","Team Velocity","Crew Titan"];
+
+function seeded(i){ return ((i*9301+49297)%233280)/233280; }
+
+let idc=0;
+const athletes=[];
+let ni=0;
+function nextName(){ return NAMES[ni++ % NAMES.length]; }
+
+DAYS.forEach((day,di)=>{
+  // pick ~10-12 wave slots per day with entries
+  for(let wi=0; wi<WAVES.length; wi++){
+    const r = seeded(di*97+wi);
+    if(r < 0.33) continue; // skip many waves to keep data realistic/sparse
+    const entriesHere = 1 + Math.floor(seeded(di*53+wi*7)*3);
+    for(let e=0;e<entriesHere;e++){
+      const catRoll = seeded(di*17+wi*31+e);
+      let cat = CATS[Math.floor(catRoll*CATS.length)];
+      idc++;
+      const entry = {
+        id:'a'+idc, name:nextName(), day, time:WAVES[wi], category:cat,
+        partner:null, team:null, teammates:null, followed:false
+      };
+      if(cat.includes('Doubles')){
+        entry.partner = nextName();
+      } else if(cat==='Relay'){
+        entry.team = TEAMS[idc % TEAMS.length];
+        entry.teammates = [nextName(), nextName(), nextName()];
+      }
+      athletes.push(entry);
+    }
+  }
+});
+
+// guarantee Chris Tan + a few followed athletes exist on Thursday at nice times
+const chris = athletes.find(a=>a.name==="Chris Tan");
+if(chris){ chris.day='Thursday'; chris.time='08:40'; chris.category='Men Open'; }
+const ang = athletes.find(a=>a.name==="Angeline Tan"); if(ang){ ang.day='Thursday'; ang.time='09:00'; ang.category='Women Open'; }
+const stallion = athletes.find(a=>a.team==="Team Stallion"); if(stallion){ stallion.day='Friday'; stallion.time='10:20'; }
+
+['Chris Tan','Angeline Tan'].forEach(n=>{ const a=athletes.find(x=>x.name===n); if(a) a.followed=true; });
+if(stallion) stallion.followed=true;
+
+// ---------- time helpers ----------
+function waveDateTime(day,time){
+  const [h,m]=time.split(':').map(Number);
+  const d = new Date(DAY_DATE[day]+'T00:00:00');
+  d.setHours(h,m,0,0);
+  return d;
+}
+function minutesUntil(day,time){
+  return Math.round((waveDateTime(day,time)-FAKE_NOW)/60000);
+}
+function statusOf(day,time){
+  const mins = minutesUntil(day,time);
+  if(mins <= 0 && mins > -20) return {key:'live', label:'Racing Now'};
+  if(mins <= -20) return {key:'done', label:'Finished'};
+  if(mins <= 60) return {key:'soon', label:`Starts in ${mins}m`};
+  if(day===DAYS[DAYS.indexOf(currentDayFromNow())] ) return {key:'later', label:'Today'};
+  return {key:'later', label: isTomorrow(day) ? 'Tomorrow' : day};
+}
+function currentDayFromNow(){
+  const idx = FAKE_NOW.getDay(); // rough mapping just for demo
+  return DAYS[0];
+}
+function isTomorrow(day){
+  const diffDays = Math.round((waveDateTime(day,'08:00') - waveDateTime('Thursday','08:00'))/86400000);
+  const todayIdx = 0; // Thursday is "today" in this fake timeline
+  const dayIdx = DAYS.indexOf(day);
+  return dayIdx === todayIdx+1;
+}
+
+// ---------- grouping for live dashboard ----------
+function uniqueWaves(){
+  const set = new Set(athletes.map(a=>a.day+'|'+a.time));
+  return [...set].map(s=>{ const [day,time]=s.split('|'); return {day,time}; })
+    .sort((a,b)=>waveDateTime(a.day,a.time)-waveDateTime(b.day,b.time));
+}
+function renderLive(){
+  const waves = uniqueWaves();
+  const future = waves.filter(w=>minutesUntil(w.day,w.time) > -20);
+  const nowWave = future.find(w=>minutesUntil(w.day,w.time) <= 0) || null;
+  const idxNow = nowWave ? future.indexOf(nowWave) : -1;
+  const nextWave = future[idxNow+1] || future[0];
+  const afterWave = future[(idxNow>=0?idxNow:0)+2] || future[1];
+
+  const rows = [];
+  if(nowWave) rows.push(renderWaveRow(nowWave,'now','🏃 RACING NOW'));
+  if(nextWave) rows.push(renderWaveRow(nextWave,'next','⏰ NEXT UP'));
+  if(afterWave && afterWave!==nextWave) rows.push(renderWaveRow(afterWave,'after','📅 AFTER THAT'));
+  document.getElementById('liveCard').innerHTML = rows.join('') || `<div class="empty">No more waves today.</div>`;
+}
+function namesInWave(day,time){
+  return athletes.filter(a=>a.day===day && a.time===time).map(a=> a.team ? a.team : a.name);
+}
+function renderWaveRow(wave, cls, label){
+  const mins = minutesUntil(wave.day,wave.time);
+  const names = [...new Set(namesInWave(wave.day,wave.time))];
+  const dot = cls==='now' ? '<span class="dot live"></span>' : (cls==='next' ? '<span class="dot" style="background:var(--blue)"></span>' : '');
+  const countdown = cls!=='now' ? `<span class="countdown">${mins>0?`Starts in ${mins} min`:'Starting'}</span>` : `<span class="countdown">In progress</span>`;
+  return `<div class="live-row ${cls}">
+    <div class="live-label ${cls}">${dot}${label}</div>
+    <div class="wave-meta">
+      <div class="wave-time">${wave.time} <span style="font-size:14px;color:var(--dim);font-weight:500;">Wave</span></div>
+      <div class="wave-day">${wave.day}</div>
+    </div>
+    <div class="athlete-chips">${names.slice(0,8).map(n=>`<span class="athlete-chip">${n}</span>`).join('')}</div>
+    ${cls!=='now' ? `<div style="margin-top:9px;">${countdown}</div>` : ''}
+  </div>`;
+}
+
+// ---------- my athletes ----------
+function renderMyAthletes(){
+  const mine = athletes.filter(a=>a.followed);
+  document.getElementById('myCount').textContent = `${mine.length} following`;
+  document.getElementById('myRail').innerHTML = mine.map(a=>{
+    const st = statusOf(a.day,a.time);
+    const sub = a.team ? a.team : a.name;
+    return `<div class="star-card" data-id="${a.id}">
+      <div class="name">${sub}</div>
+      <div class="meta">${a.day} · ${a.time}</div>
+      <div class="status ${st.key==='live'?'live':st.key==='done'?'live':(st.key==='soon'?'soon':'later')}">${st.label}</div>
+    </div>`;
+  }).join('') || `<div class="empty" style="padding:20px 6px;">Follow athletes to see them here ⭐</div>`;
+}
+
+// ---------- filters state ----------
+let state = { day:'All', cat:'All', search:'' };
+
+function renderFilters(){
+  const dayEl = document.getElementById('dayFilters');
+  dayEl.innerHTML = ['All',...DAYS].map(d=>`<div class="filter-chip ${state.day===d?'active':''}" data-filter="day" data-val="${d}">${d}</div>`).join('');
+  const catEl = document.getElementById('catFilters');
+  catEl.innerHTML = ['All',...CATS].map(c=>`<div class="filter-chip ${state.cat===c?'active':''}" data-filter="cat" data-val="${c}">${c}</div>`).join('');
+}
+
+// ---------- schedule ----------
+function matches(a){
+  if(state.day!=='All' && a.day!==state.day) return false;
+  if(state.cat!=='All' && a.category!==state.cat) return false;
+  if(state.search){
+    const q=state.search.toLowerCase();
+    const hay = [a.name,a.partner,a.team].filter(Boolean).join(' ').toLowerCase();
+    if(!hay.includes(q)) return false;
+  }
+  return true;
+}
+function renderSchedule(){
+  const filtered = athletes.filter(matches);
+  const byDay = {};
+  filtered.forEach(a=>{ (byDay[a.day]=byDay[a.day]||[]).push(a); });
+  const dayOrder = state.day==='All' ? DAYS : [state.day];
+  let html='';
+  dayOrder.forEach(day=>{
+    const list = (byDay[day]||[]).slice().sort((x,y)=> x.time===y.time ? x.name.localeCompare(y.name) : x.time.localeCompare(y.time));
+    if(!list.length) return;
+    const byTime={};
+    list.forEach(a=>{ (byTime[a.time]=byTime[a.time]||[]).push(a); });
+    html += `<div class="day-group"><div class="day-title">${day}</div>`;
+    Object.keys(byTime).sort().forEach(time=>{
+      html += `<div class="wave-group"><div class="wave-head"><span class="t">${time}</span><span class="line"></span></div>`;
+      byTime[time].forEach(a=>{
+        const st = statusOf(a.day,a.time);
+        html += `<div class="entry-card" data-id="${a.id}">
+          <div class="entry-top">
+            <div>
+              <div class="entry-name">${a.team ? a.team : a.name}</div>
+              <div class="entry-cat">${a.category}${a.pending?' · <span class="tag pending" style="margin-left:4px;">Pending sync</span>':''}</div>
+              ${a.partner?`<div class="entry-partner">Partner: ${a.partner}</div>`:''}
+              ${a.teammates?`<div class="entry-partner">${a.teammates.join(', ')}</div>`:''}
+            </div>
+            <div style="display:flex;align-items:center;">
+              <span class="tag ${st.key}">${st.label}</span>
+              <button class="star-toggle ${a.followed?'on':''}" data-star="${a.id}">★</button>
+            </div>
+          </div>
+        </div>`;
+      });
+      html += `</div>`;
+    });
+    html += `</div>`;
+  });
+  document.getElementById('schedule').innerHTML = html || `<div class="empty">No athletes match these filters.</div>`;
+}
+
+// ---------- summary chips ----------
+function renderChips(){
+  const waves = uniqueWaves();
+  const racingNow = waves.find(w=>minutesUntil(w.day,w.time)<=0 && minutesUntil(w.day,w.time)>-20);
+  const nowCount = racingNow ? namesInWave(racingNow.day,racingNow.time).length : 0;
+  const within1h = athletes.filter(a=>{ const m=minutesUntil(a.day,a.time); return m>0 && m<=60; }).length;
+  const following = athletes.filter(a=>a.followed).length;
+  const doublesTeams = new Set(athletes.filter(a=>a.category.includes('Doubles')).map(a=>a.partner?[a.name,a.partner].sort().join('+'):a.name)).size;
+  const relayTeams = new Set(athletes.filter(a=>a.team).map(a=>a.team)).size;
+  document.getElementById('summaryChips').innerHTML = `
+    <div class="chip">🏁 <b>${athletes.length}</b> Athletes</div>
+    <div class="chip">🏃 <b>${nowCount}</b> Racing Now</div>
+    <div class="chip">⏰ <b>${within1h}</b> Within 1hr</div>
+    <div class="chip">⭐ <b>${following}</b> Following</div>
+    <div class="chip">🤝 <b>${doublesTeams}</b> Doubles</div>
+    <div class="chip">🔥 <b>${relayTeams}</b> Relay</div>
+  `;
+  document.getElementById('athleteCount').textContent = `${athletes.length} athletes`;
+}
+
+// ---------- detail sheet ----------
+function openSheet(id){
+  const a = athletes.find(x=>x.id===id); if(!a) return;
+  const st = statusOf(a.day,a.time);
+  const title = a.team ? a.team : a.name;
+  document.getElementById('sheetBody').innerHTML = `
+    <h3>${title}</h3>
+    <div class="sub">${a.category} · <span class="tag ${st.key}" style="margin-left:4px;">${st.label}</span></div>
+    <div class="detail-grid">
+      <div class="detail-item"><div class="k">Race Day</div><div class="v">${a.day}</div></div>
+      <div class="detail-item"><div class="k">Start Time</div><div class="v">${a.time}</div></div>
+      ${a.partner?`<div class="detail-item"><div class="k">Partner</div><div class="v">${a.partner}</div></div>`:''}
+      ${a.team?`<div class="detail-item"><div class="k">Teammates</div><div class="v" style="font-size:13px;font-weight:500;">${a.teammates.join(', ')}</div></div>`:''}
+    </div>
+    <div class="actions">
+      <button class="act-btn primary" data-follow="${a.id}">${a.followed?'★ Following':'☆ Follow Athlete'}</button>
+      <button class="act-btn" data-action="gcal" data-id="${a.id}">📅 Add to Google Calendar</button>
+      <button class="act-btn" data-action="ics" data-id="${a.id}">📅 Download ICS</button>
+      ${a.team?`<button class="act-btn" data-action="team-ics" data-id="${a.id}">📅 Add Entire Team Schedule</button>`:''}
+      ${a.partner||a.team?`<button class="act-btn" data-action="view-team" data-id="${a.id}">👥 View Team</button>`:''}
+    </div>
+  `;
+  document.getElementById('backdrop').classList.add('open');
+  document.getElementById('sheet').classList.add('open');
+}
+
+function openTeamView(id){
+  const a = athletes.find(x=>x.id===id); if(!a) return;
+  const members = a.team ? [{name:a.name,you:true}, ...a.teammates.map(n=>({name:n,you:false}))]
+                          : [{name:a.name,you:true},{name:a.partner,you:false}];
+  const title = a.team || `${a.name} + ${a.partner}`;
+  document.getElementById('sheetBody').innerHTML = `
+    <button class="back-btn" data-back="${a.id}">‹ Back to ${a.team ? a.team : a.name}</button>
+    <h3>${title}</h3>
+    <div class="sub">${a.category} · ${a.day} · ${a.time}</div>
+    <div style="margin-top:14px;">
+      ${members.map(m=>`<div class="roster-row"><span>${m.name}</span>${m.you?'<span class="tag-you">THIS ATHLETE</span>':''}</div>`).join('')}
+    </div>
+    <div class="actions" style="margin-top:6px;">
+      <button class="act-btn primary" data-action="team-ics" data-id="${a.id}">📅 Add Entire Team Schedule</button>
+    </div>
+  `;
+}
+
+function closeSheet(){
+  document.getElementById('backdrop').classList.remove('open');
+  document.getElementById('sheet').classList.remove('open');
+}
+
+// ---------- self registration ----------
+function openRegisterForm(){
+  document.getElementById('sheetBody').innerHTML = `
+    <h3>Register Yourself</h3>
+    <div class="sub">Add your wave details so your squad can find you.</div>
+    <form id="regForm">
+      <div class="form-field">
+        <label>Full Name</label>
+        <input type="text" name="name" required placeholder="e.g. Chris Tan">
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Race Day</label>
+          <select name="day" required>${DAYS.map(d=>`<option value="${d}">${d}</option>`).join('')}</select>
+        </div>
+        <div class="form-field">
+          <label>Start Time</label>
+          <select name="time" required>${WAVES.map(w=>`<option value="${w}">${w}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label>Category</label>
+        <select name="category" id="regCategory" required>${CATS.map(c=>`<option value="${c}">${c}</option>`).join('')}</select>
+      </div>
+      <div class="form-field" id="partnerField">
+        <label>Partner Name</label>
+        <input type="text" name="partner" placeholder="Required for Doubles categories">
+      </div>
+      <div class="form-field" id="teamField" style="display:none;">
+        <label>Team Name</label>
+        <input type="text" name="team" placeholder="e.g. Team Stallion">
+        <label style="margin-top:8px;">Teammates (comma separated)</label>
+        <input type="text" name="teammates" placeholder="e.g. Sarah Wong, Jason Lim, Amanda Tan">
+      </div>
+      <button type="submit" class="act-btn primary" style="width:100%;margin-top:6px;">✅ Register Me</button>
+    </form>
+    <p style="font-size:11.5px;color:var(--dimmer);margin-top:12px;line-height:1.5;">${CONFIG.API_BASE ? 'Your entry syncs to the shared tracker for everyone to see.' : '⚠️ No backend connected yet — this entry only shows in your own browser, for testing the flow.'}</p>
+  `;
+  document.getElementById('backdrop').classList.add('open');
+  document.getElementById('sheet').classList.add('open');
+  const catSel = document.getElementById('regCategory');
+  const partnerField = document.getElementById('partnerField');
+  const teamField = document.getElementById('teamField');
+  function syncFields(){
+    const v = catSel.value;
+    partnerField.style.display = v.includes('Doubles') ? '' : 'none';
+    teamField.style.display = v==='Relay' ? '' : 'none';
+  }
+  catSel.addEventListener('change', syncFields); syncFields();
+  document.getElementById('regForm').addEventListener('submit', async ev=>{
+    ev.preventDefault();
+    const fd = new FormData(ev.target);
+    const cat = fd.get('category');
+    const entry = {
+      id: 'u'+Date.now(),
+      name: fd.get('name').trim(),
+      day: fd.get('day'), time: fd.get('time'), category: cat,
+      partner: cat.includes('Doubles') ? ((fd.get('partner')||'').trim() || null) : null,
+      team: cat==='Relay' ? ((fd.get('team')||'').trim() || null) : null,
+      teammates: cat==='Relay' ? (fd.get('teammates')||'').split(',').map(s=>s.trim()).filter(Boolean) : null,
+      followed:false
+    };
+    await submitRegistration(entry);
+  });
+}
+
+async function submitRegistration(entry){
+  if(CONFIG.API_BASE){
+    try{
+      const res = await fetch(CONFIG.API_BASE + '/athletes', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(entry)
+      });
+      if(!res.ok) throw new Error('bad response');
+      closeSheet();
+      showToast(`You're registered, ${entry.name}! 🎉`);
+      await loadRegisteredAthletes();
+    }catch(err){
+      showToast(`Couldn't reach the server — try again`);
+    }
+  } else {
+    entry.pending = true;
+    athletes.push(entry);
+    closeSheet();
+    showToast(`Added locally — connect a backend to go live`);
+    renderChips(); renderLive(); renderMyAthletes(); renderSchedule();
+  }
+}
+
+async function loadRegisteredAthletes(){
+  if(!CONFIG.API_BASE) return;
+  try{
+    const res = await fetch(CONFIG.API_BASE + '/athletes');
+    if(!res.ok) return;
+    const list = await res.json();
+    list.forEach(entry=>{
+      if(!athletes.find(a=>a.id===entry.id)) athletes.push(entry);
+    });
+    renderChips(); renderLive(); renderMyAthletes(); renderSchedule();
+  }catch(err){ /* silent — app still works fully in local demo mode */ }
+}
+
+// ---------- calendar / ICS (real) ----------
+function pad2(n){ return String(n).padStart(2,'0'); }
+function toICSDate(d){
+  return d.getUTCFullYear()+pad2(d.getUTCMonth()+1)+pad2(d.getUTCDate())+'T'+pad2(d.getUTCHours())+pad2(d.getUTCMinutes())+pad2(d.getUTCSeconds())+'Z';
+}
+function eventWindow(a){
+  const start = waveDateTime(a.day,a.time);
+  const end = new Date(start.getTime()+60*60*1000);
+  return {start,end};
+}
+function buildICS(a){
+  const {start,end} = eventWindow(a);
+  const who = a.team ? a.team : a.name;
+  const desc = a.partner ? `Doubles partner: ${a.partner}` : (a.teammates ? `Team: ${a.teammates.join(', ')}` : 'HYROX KL race weekend');
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//HYROX KL Squad Tracker//EN','BEGIN:VEVENT',
+    `UID:${a.id}@hyroxkl-squad-tracker`,`DTSTAMP:${toICSDate(new Date())}`,`DTSTART:${toICSDate(start)}`,
+    `DTEND:${toICSDate(end)}`,`SUMMARY:${who} — HYROX ${a.category}`,`DESCRIPTION:${desc}`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+}
+function buildTeamICS(a){
+  const {start,end} = eventWindow(a);
+  const members = a.team ? [a.name, ...a.teammates] : [a.name, a.partner];
+  const events = members.map((name,i)=>['BEGIN:VEVENT',`UID:${a.id}-${i}@hyroxkl-squad-tracker`,
+    `DTSTAMP:${toICSDate(new Date())}`,`DTSTART:${toICSDate(start)}`,`DTEND:${toICSDate(end)}`,
+    `SUMMARY:${name} — HYROX ${a.category}`,'END:VEVENT'].join('\r\n'));
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//HYROX KL Squad Tracker//EN',...events,'END:VCALENDAR'].join('\r\n');
+}
+function gcalUrl(a){
+  const {start,end} = eventWindow(a);
+  const who = a.team ? a.team : a.name;
+  const text = encodeURIComponent(`${who} — HYROX ${a.category}`);
+  const details = encodeURIComponent(a.partner ? `Doubles partner: ${a.partner}` : (a.teammates ? `Team: ${a.teammates.join(', ')}` : 'HYROX KL race weekend'));
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}&dates=${toICSDate(start)}/${toICSDate(end)}&details=${details}`;
+}
+let downloadsCapPromise;
+function getDownloadsCap(){
+  if(!downloadsCapPromise) downloadsCapPromise = (window.claude ? window.claude.use('downloads') : Promise.resolve(null));
+  return downloadsCapPromise;
+}
+async function saveICSFile(filename, text){
+  try{
+    const downloads = await getDownloadsCap();
+    if(downloads){ await downloads.save({filename, data:text}); return true; }
+  }catch(err){ /* fall through to browser download */ }
+  try{
+    const blob = new Blob([text], {type:'text/calendar'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a'); link.href=url; link.download=filename;
+    document.body.appendChild(link); link.click(); link.remove();
+    URL.revokeObjectURL(url);
+    return true;
+  }catch(err){ return false; }
+}
+
+let toastTimer;
+function showToast(msg){
+  const el = document.getElementById('toast');
+  el.innerHTML = `<span class="tick">✓</span> ${msg}`;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove('show'), 2200);
+}
+
+// ---------- events ----------
+document.getElementById('registerToggle').addEventListener('click', openRegisterForm);
+document.getElementById('searchToggle').addEventListener('click', ()=>{
+  document.getElementById('searchWrap').classList.toggle('open');
+  document.getElementById('searchInput').focus();
+});
+document.getElementById('searchInput').addEventListener('input', e=>{
+  state.search = e.target.value; renderSchedule();
+});
+document.getElementById('dayFilters').addEventListener('click', e=>{
+  const el = e.target.closest('.filter-chip'); if(!el) return;
+  state.day = el.dataset.val; renderFilters(); renderSchedule();
+});
+document.getElementById('catFilters').addEventListener('click', e=>{
+  const el = e.target.closest('.filter-chip'); if(!el) return;
+  state.cat = el.dataset.val; renderFilters(); renderSchedule();
+});
+document.getElementById('schedule').addEventListener('click', e=>{
+  if(e.target.closest('.star-toggle')){
+    const id = e.target.closest('.star-toggle').dataset.star;
+    const a = athletes.find(x=>x.id===id); a.followed = !a.followed;
+    renderSchedule(); renderMyAthletes(); renderChips();
+    return;
+  }
+  const card = e.target.closest('.entry-card'); if(card) openSheet(card.dataset.id);
+});
+document.getElementById('myRail').addEventListener('click', e=>{
+  const card = e.target.closest('.star-card'); if(card) openSheet(card.dataset.id);
+});
+document.getElementById('sheetBody').addEventListener('click', async e=>{
+  if(e.target.closest('[data-follow]')){
+    const id = e.target.closest('[data-follow]').dataset.follow;
+    const a = athletes.find(x=>x.id===id); a.followed = !a.followed;
+    openSheet(id); renderSchedule(); renderMyAthletes(); renderChips();
+    return;
+  }
+  const backBtn = e.target.closest('[data-back]');
+  if(backBtn){ openSheet(backBtn.dataset.back); return; }
+  const actBtn = e.target.closest('[data-action]');
+  if(actBtn){
+    const a = athletes.find(x=>x.id===actBtn.dataset.id); if(!a) return;
+    const who = a.team ? a.team : a.name;
+    if(actBtn.dataset.action==='gcal'){
+      window.open(gcalUrl(a), '_blank');
+      showToast(`Opening Google Calendar for "${who}"`);
+    }
+    if(actBtn.dataset.action==='ics'){
+      const ok = await saveICSFile(`${who.replace(/\s+/g,'_')}.ics`, buildICS(a));
+      showToast(ok ? `${who}.ics downloaded` : `Couldn't save the file — try again`);
+    }
+    if(actBtn.dataset.action==='team-ics'){
+      const ok = await saveICSFile(`${who.replace(/\s+/g,'_')}_team.ics`, buildTeamICS(a));
+      showToast(ok ? `Team schedule saved for ${who}` : `Couldn't save the file — try again`);
+    }
+    if(actBtn.dataset.action==='view-team') openTeamView(actBtn.dataset.id);
+  }
+});
+document.getElementById('backdrop').addEventListener('click', closeSheet);
+
+// ---------- init ----------
+renderChips();
+renderLive();
+renderMyAthletes();
+renderFilters();
+renderSchedule();
+loadRegisteredAthletes();
+</script>
+</body>
+</html>
