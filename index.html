@@ -251,7 +251,7 @@ main{padding:0 16px 100px;max-width:560px;margin:0 auto;}
     <div class="brand">
       <span class="kicker">REVELATION REPUBLIC</span>
       <h1>HYROX KL Squad Tracker</h1>
-      <span class="count-pill" id="athleteCount">42 athletes</span>
+      <span class="count-pill" id="athleteCount">0 athletes</span>
     </div>
     <div class="topbar-actions">
       <button class="icon-btn" id="registerToggle" aria-label="Register">
@@ -319,6 +319,42 @@ const CATS = ["Men Open","Women Open","Men Pro","Women Pro","Mixed Doubles","Men
 // Live roster — starts empty. Real entries arrive via self-registration and
 // are loaded from the Cloudflare Worker by loadRegisteredAthletes() below.
 const athletes = [];
+
+// ---------- persisted followed state ----------
+const FOLLOWED_STORAGE_KEY = 'hyrox_kl_followed_ids_v1';
+
+function loadFollowedIds(){
+  try{
+    const raw = localStorage.getItem(FOLLOWED_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  }catch(err){
+    return new Set();
+  }
+}
+
+function saveFollowedIds(){
+  try{
+    const ids = athletes.filter(a=>a.followed).map(a=>a.id);
+    localStorage.setItem(FOLLOWED_STORAGE_KEY, JSON.stringify(ids));
+  }catch(err){ /* ignore storage errors */ }
+}
+
+function applyFollowedState(){
+  const followedSet = loadFollowedIds();
+  athletes.forEach(a=>{ a.followed = followedSet.has(a.id); });
+}
+
+function toggleFollow(id){
+  const a = athletes.find(x=>x.id===id);
+  if(!a) return null;
+  a.followed = !a.followed;
+  saveFollowedIds();
+  renderSchedule();
+  renderMyAthletes();
+  renderChips();
+  return a;
+}
 
 // ---------- time helpers ----------
 function waveDateTime(day,time){
@@ -660,6 +696,7 @@ async function submitRegistration(entry){
   } else {
     entry.pending = true;
     athletes.push(entry);
+    applyFollowedState();
     closeSheet();
     showToast(`Added locally — connect a backend to go live`);
     renderChips(); renderLive(); renderMyAthletes(); renderSchedule();
@@ -673,8 +710,14 @@ async function loadRegisteredAthletes(){
     if(!res.ok) return;
     const list = await res.json();
     list.forEach(entry=>{
-      if(!athletes.find(a=>a.id===entry.id)) athletes.push(entry);
+      const existing = athletes.find(a=>a.id===entry.id);
+      if(existing){
+        Object.assign(existing, entry);
+      } else {
+        athletes.push(entry);
+      }
     });
+    applyFollowedState();
     renderChips(); renderLive(); renderMyAthletes(); renderSchedule();
   }catch(err){ /* silent — app still works fully in local demo mode */ }
 }
@@ -818,10 +861,9 @@ document.getElementById('catFilters').addEventListener('click', e=>{
   state.cat = el.dataset.val; renderFilters(); renderSchedule();
 });
 document.getElementById('schedule').addEventListener('click', e=>{
-  if(e.target.closest('.star-toggle')){
-    const id = e.target.closest('.star-toggle').dataset.star;
-    const a = athletes.find(x=>x.id===id); a.followed = !a.followed;
-    renderSchedule(); renderMyAthletes(); renderChips();
+  const starBtn = e.target.closest('.star-toggle');
+  if(starBtn){
+    toggleFollow(starBtn.dataset.star);
     return;
   }
   const card = e.target.closest('.entry-card'); if(card) openSheet(card.dataset.id);
@@ -830,10 +872,11 @@ document.getElementById('myRail').addEventListener('click', e=>{
   const card = e.target.closest('.star-card'); if(card) openSheet(card.dataset.id);
 });
 document.getElementById('sheetBody').addEventListener('click', async e=>{
-  if(e.target.closest('[data-follow]')){
-    const id = e.target.closest('[data-follow]').dataset.follow;
-    const a = athletes.find(x=>x.id===id); a.followed = !a.followed;
-    openSheet(id); renderSchedule(); renderMyAthletes(); renderChips();
+  const followBtn = e.target.closest('[data-follow]');
+  if(followBtn){
+    const id = followBtn.dataset.follow;
+    toggleFollow(id);
+    openSheet(id);
     return;
   }
   const backBtn = e.target.closest('[data-back]');
